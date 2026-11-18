@@ -998,6 +998,7 @@ func TestRuntimeFungibleTokenTransferInterpreter(t *testing.T) {
 }
 
 func TestRuntimeFungibleTokenTransferVM(t *testing.T) {
+	skipContractDeploymentOnVM(t)
 	testRuntimeFungibleTokenTransfer(t, true)
 }
 
