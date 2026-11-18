@@ -184,11 +184,21 @@ func (e *vmEnvironment) loadContractValue(
 		panic(fmt.Errorf("cannot get contract value for non-address location %T", location))
 	}
 
-	return loadContractValue(
+	contractValue := loadContractValue(
 		context,
 		addressLocation,
 		e.storage,
 	)
+	if contractValue == nil {
+		// The contract has code but no stored value.
+		// This happens while the contract is being deployed
+		// in the current transaction:
+		// its value is not committed yet, so it cannot be used.
+		// Fail with a user error instead of returning a nil value
+		// that the caller would dereference.
+		panic(errors.NewDefaultUserError("failed to load contract: %s", location))
+	}
+	return contractValue
 }
 
 func (e *vmEnvironment) newCompilerConfig() *compiler.Config {
