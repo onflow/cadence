@@ -1048,3 +1048,124 @@ func TestRuntimeContractDeploymentInitializerReferenceUseAfterMove(t *testing.T)
 	RequireError(t, err)
 	require.ErrorContains(t, err, "has been moved or destroyed")
 }
+
+func TestRuntimeContractDeploymentInitializerDestroyInvalidation(t *testing.T) {
+
+	t.Parallel()
+
+	skipContractDeploymentOnVM(t)
+
+	// The mirror of TestRuntimeContractDeploymentInitializerReferenceInvalidation:
+	// the reference is created in the deploying transaction,
+	// and the referenced resource is destroyed
+	// by code that runs in the contract initializer.
+	//
+	// The transaction creates a resource in an array,
+	// takes a reference to that element,
+	// and hands an authorized reference to the array to the initializer.
+	// The initializer removes the element and destroys it.
+	// The transaction then reads its reference again.
+	// The read must abort.
+
+	runtime := NewTestRuntime()
+
+	address := common.MustBytesToAddress([]byte{0x1})
+
+	accountCodes := map[common.Location][]byte{}
+	var signers []common.Address
+
+	runtimeInterface := &TestRuntimeInterface{
+		OnGetCode: func(location Location) ([]byte, error) {
+			return accountCodes[location], nil
+		},
+		Storage: NewTestLedger(nil, nil),
+		OnGetSigningAccounts: func() ([]Address, error) {
+			return signers, nil
+		},
+		OnResolveLocation: NewSingleIdentifierLocationResolver(t),
+		OnGetAccountContractCode: func(location common.AddressLocation) ([]byte, error) {
+			return accountCodes[location], nil
+		},
+		OnUpdateAccountContractCode: func(location common.AddressLocation, code []byte) error {
+			accountCodes[location] = code
+			return nil
+		},
+		OnEmitEvent:  func(_ cadence.Event) error { return nil },
+		OnProgramLog: func(_ string) {},
+	}
+
+	nextTransactionLocation := NewTransactionLocationGenerator()
+
+	execute := func(source string, ss ...common.Address) error {
+		signers = ss
+		runtimeInterface.Programs = nil
+		return runtime.ExecuteTransaction(
+			Script{
+				Source: []byte(source),
+			},
+			Context{
+				Interface: runtimeInterface,
+				Location:  nextTransactionLocation(),
+				UseVM:     *compile,
+			},
+		)
+	}
+
+	const libraryContract = `
+      access(all) contract Lib {
+          access(all) resource R {
+              access(all) var n: Int
+              init() { self.n = 42 }
+          }
+          access(all) fun make(): @R {
+              return <- create R()
+          }
+      }
+    `
+	err := execute(
+		string(DeploymentTransaction("Lib", []byte(libraryContract))),
+		address,
+	)
+	require.NoError(t, err)
+
+	const destroyerContract = `
+      import Lib from 0x1
+
+      access(all) contract Destroyer {
+          init(array: auth(Mutate) &[Lib.R]) {
+              destroy array.remove(at: 0)
+          }
+      }
+    `
+
+	deploy := fmt.Sprintf(`
+      import Lib from 0x1
+
+      transaction {
+          prepare(signer: auth(Contracts) &Account) {
+              let array: @[Lib.R] <- [<- Lib.make()]
+              let arrayRef = &array as auth(Mutate) &[Lib.R]
+
+              // Created in the transaction.
+              let ref = &array[0] as &Lib.R
+              log(ref.n)
+
+              // Destroyed by code running in the initializer.
+              signer.contracts.add(
+                  name: "Destroyer",
+                  code: "%s".decodeHex(),
+                  arrayRef
+              )
+
+              // Must abort: the reference was invalidated by the destroy.
+              log(ref.n)
+
+              destroy array
+          }
+      }
+    `, hex.EncodeToString([]byte(destroyerContract)))
+
+	err = execute(deploy, address)
+	RequireError(t, err)
+	require.ErrorContains(t, err, "has been moved or destroyed")
+}
