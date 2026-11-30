@@ -843,6 +843,105 @@ func TestRuntimeContractDeploymentNotEffectiveInSameTransaction(t *testing.T) {
 	require.ErrorContains(t, err, "failed to load contract")
 }
 
+func TestRuntimeContractDeploymentInitializerFailureUnregistersSubInterpreter(t *testing.T) {
+	skipContractDeploymentOnVM(t)
+
+	t.Parallel()
+
+	contractLocation := common.AddressLocation{
+		Address: common.MustBytesToAddress([]byte{0x1}),
+		Name:    "Test",
+	}
+	contract := []byte(`
+      access(all) contract Test {
+          init(_ succeeds: Bool) {
+              assert(succeeds, message: "initializer aborted")
+          }
+      }
+    `)
+	transaction := fmt.Appendf(nil, `
+      transaction {
+          prepare(signer: auth(AddContract) &Account) {
+              let code = "%x".decodeHex()
+              expectInitializerFailure(fun () {
+                  signer.contracts.add(name: "Test", code: code, false)
+              })
+              signer.contracts.add(name: "Test", code: code, true)
+          }
+      }
+    `, contract)
+
+	var accountCode []byte
+	runtimeInterface := &TestRuntimeInterface{
+		Storage: NewTestLedger(nil, nil),
+		OnGetSigningAccounts: func() ([]Address, error) {
+			return []Address{contractLocation.Address}, nil
+		},
+		OnGetAccountContractCode: func(_ common.AddressLocation) ([]byte, error) {
+			return accountCode, nil
+		},
+		OnUpdateAccountContractCode: func(location common.AddressLocation, code []byte) error {
+			assert.Equal(t, contractLocation, location)
+			accountCode = code
+			return nil
+		},
+		OnEmitEvent: func(_ cadence.Event) error { return nil },
+	}
+
+	environment := newTransactionEnvironment()
+	callbackType := &sema.FunctionType{ReturnTypeAnnotation: sema.VoidTypeAnnotation}
+	environment.DeclareValue(
+		stdlib.NewInterpreterStandardLibraryStaticFunction(
+			"expectInitializerFailure",
+			&sema.FunctionType{
+				Parameters: []sema.Parameter{
+					{
+						Label:          sema.ArgumentLabelNotRequired,
+						Identifier:     "deploy",
+						TypeAnnotation: sema.NewTypeAnnotation(callbackType),
+					},
+				},
+				ReturnTypeAnnotation: sema.VoidTypeAnnotation,
+			},
+			"",
+			func(
+				context interpreter.NativeFunctionContext,
+				_ interpreter.TypeArgumentsIterator,
+				_ interpreter.ArgumentTypesIterator,
+				_ interpreter.Value,
+				args []interpreter.Value,
+			) interpreter.Value {
+				// Catch the initializer error in Go
+				// so the same transaction can retry the deployment.
+				inter := context.(*interpreter.Interpreter)
+				deploy := args[0].(interpreter.FunctionValue)
+				_, err := interpreter.InvokeFunctionValue(inter, deploy, nil, nil, nil, sema.VoidType)
+				var assertionError *stdlib.AssertionError
+				require.ErrorAs(t, err, &assertionError)
+				assert.Equal(t, "initializer aborted", assertionError.Message)
+				assert.Equal(t, contractLocation, assertionError.Location)
+				assert.Nil(t, inter.LoadedSubInterpreter(contractLocation), "failed deployment left a registered sub-interpreter")
+				assert.Empty(t, accountCode)
+				return interpreter.Void
+			},
+		),
+		nil,
+	)
+
+	runtime := NewTestRuntime()
+	err := runtime.ExecuteTransaction(
+		Script{Source: transaction},
+		Context{
+			Interface:   runtimeInterface,
+			Environment: environment,
+			Location:    NewTransactionLocationGenerator()(),
+			UseVM:       *compile,
+		},
+	)
+	require.NoError(t, err)
+	assert.Equal(t, contract, accountCode)
+}
+
 func TestRuntimeContractDeploymentNotSupportedOnVM(t *testing.T) {
 
 	t.Parallel()
