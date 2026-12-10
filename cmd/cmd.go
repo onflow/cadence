@@ -378,6 +378,7 @@ func (h *StandardLibraryHandler) ContractUpdateRecorded(_ common.AddressLocation
 }
 
 func (*StandardLibraryHandler) LoadContractValue(
+	_ interpreter.InvocationContext,
 	_ common.AddressLocation,
 	_ *interpreter.Program,
 	_ string,

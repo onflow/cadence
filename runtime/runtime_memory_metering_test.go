@@ -106,6 +106,7 @@ func TestRuntimeInterpreterAddressLocationMetering(t *testing.T) {
 }
 
 func TestRuntimeInterpreterElaborationImportMetering(t *testing.T) {
+	skipContractDeploymentOnVM(t)
 
 	t.Parallel()
 

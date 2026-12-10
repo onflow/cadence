@@ -79,6 +79,32 @@ func NewVM(
 	return vm
 }
 
+// NewChildVM creates a VM that runs on the given parent context,
+// not a fresh one,
+// so the child shares the parent's per-execution state:
+// the reference-invalidation tracking, the destroyed-resource guard,
+// the container- and capability-controller-iteration guards,
+// the canonical-atree-container cache, and the linked-globals and sema caches.
+// Work the child does therefore participates in the parent's execution state,
+// instead of tracking it separately.
+//
+// The context also holds callbacks bound to a single VM:
+// function invocation, function lookup, error recovery, and location range.
+// NewChildVM repoints these at the child
+// and returns a restore function that rebinds them to the parent
+// and drops what linking the program added to the shared caches.
+// The caller must call restore once the child VM is done,
+// so the parent context is left as it was and keeps working.
+//
+// TODO: not implemented yet.
+func NewChildVM(
+	_ common.Location,
+	_ *bbq.InstructionProgram,
+	_ *Context,
+) (childVM *VM, restore func()) {
+	panic(errors.NewUnexpectedError("NewChildVM is not implemented yet"))
+}
+
 func (vm *VM) Context() *Context {
 	return vm.context
 }

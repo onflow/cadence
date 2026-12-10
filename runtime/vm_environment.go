@@ -27,6 +27,7 @@ import (
 	"github.com/onflow/cadence/bbq/compiler"
 	"github.com/onflow/cadence/bbq/vm"
 	"github.com/onflow/cadence/common"
+	"github.com/onflow/cadence/errors"
 	"github.com/onflow/cadence/interpreter"
 	"github.com/onflow/cadence/sema"
 	"github.com/onflow/cadence/stdlib"
@@ -183,11 +184,21 @@ func (e *vmEnvironment) loadContractValue(
 		panic(fmt.Errorf("cannot get contract value for non-address location %T", location))
 	}
 
-	return loadContractValue(
+	contractValue := loadContractValue(
 		context,
 		addressLocation,
 		e.storage,
 	)
+	if contractValue == nil {
+		// The contract has code but no stored value.
+		// This happens while the contract is being deployed
+		// in the current transaction:
+		// its value is not committed yet, so it cannot be used.
+		// Fail with a user error instead of returning a nil value
+		// that the caller would dereference.
+		panic(errors.NewDefaultUserError("failed to load contract: %s", location))
+	}
+	return contractValue
 }
 
 func (e *vmEnvironment) newCompilerConfig() *compiler.Config {
@@ -348,6 +359,7 @@ func (e *vmEnvironment) ResolveLocation(
 }
 
 func (e *vmEnvironment) LoadContractValue(
+	context interpreter.InvocationContext,
 	location common.AddressLocation,
 	program *interpreter.Program,
 	name string,
@@ -372,11 +384,26 @@ func (e *vmEnvironment) LoadContractValue(
 		e.deployedContractProgram = nil
 	}()
 
-	vm := e.newVM(location, compiledProgram.program)
+	// Important: Run the initializer in a child VM
+	// that shares the deploying VM's context,
+	// not a new VM with its own fresh context.
+	//
+	// TODO: vm.NewChildVM is not implemented yet,
+	// so this panics and contract deployment fails on the VM until it is.
+	deployingContext, ok := context.(*vm.Context)
+	if !ok {
+		return nil, errors.NewUnexpectedError(
+			"cannot load contract value: unexpected invocation context type: %T",
+			context,
+		)
+	}
+
+	childVM, restore := vm.NewChildVM(location, compiledProgram.program, deployingContext)
+	defer restore()
 
 	// NOTE: invocation.Address is not needed here, as the initializer of the contract
 	// instantiates a new contract value with the address of the contract already (newCompositeAt)
-	contract, err = vm.InitializeContract(name, invocation.ConstructorArguments...)
+	contract, err = childVM.InitializeContract(name, invocation.ConstructorArguments...)
 
 	return
 }

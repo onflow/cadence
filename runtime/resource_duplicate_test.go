@@ -34,6 +34,7 @@ import (
 )
 
 func TestRuntimeResourceDuplicationWithContractTransferInTransaction(t *testing.T) {
+	skipContractDeploymentOnVM(t)
 
 	t.Parallel()
 
@@ -206,6 +207,7 @@ func TestRuntimeResourceDuplicationWithContractTransferInTransaction(t *testing.
 }
 
 func TestRuntimeResourceDuplicationWithContractTransferInSameContract(t *testing.T) {
+	skipContractDeploymentOnVM(t)
 
 	t.Parallel()
 

@@ -312,6 +312,7 @@ func (t *testAccountHandler) ContractUpdateRecorded(location common.AddressLocat
 }
 
 func (t *testAccountHandler) LoadContractValue(
+	_ interpreter.InvocationContext,
 	location common.AddressLocation,
 	program *interpreter.Program,
 	name string,
