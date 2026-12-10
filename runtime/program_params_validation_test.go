@@ -664,6 +664,7 @@ func TestRuntimeScriptParameterTypeValidation(t *testing.T) {
 }
 
 func TestRuntimeTransactionParameterTypeValidation(t *testing.T) {
+	skipContractDeploymentOnVM(t)
 
 	t.Parallel()
 

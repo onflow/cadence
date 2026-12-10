@@ -523,6 +523,7 @@ error: overflow
 }
 
 func TestRuntimeMultipleInterfaceDefaultImplementationsError(t *testing.T) {
+	skipContractDeploymentOnVM(t)
 	t.Parallel()
 
 	runtime := NewTestRuntime()

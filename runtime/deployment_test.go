@@ -42,6 +42,7 @@ import (
 )
 
 func TestRuntimeTransactionWithContractDeployment(t *testing.T) {
+	skipContractDeploymentOnVM(t)
 
 	t.Parallel()
 
@@ -409,6 +410,7 @@ func TestRuntimeTransactionWithContractDeployment(t *testing.T) {
 }
 
 func TestRuntimeContractDeploymentInitializerArgument(t *testing.T) {
+	skipContractDeploymentOnVM(t)
 
 	t.Parallel()
 
@@ -540,4 +542,729 @@ func TestRuntimeContractDeploymentInitializerArgument(t *testing.T) {
 		},
 	)
 	require.NoError(t, err)
+}
+
+func TestRuntimeContractDeploymentInitializerReferenceInvalidation(t *testing.T) {
+
+	t.Parallel()
+
+	// A reference created by code that runs in a contract initializer must be
+	// invalidated when the deploying transaction later destroys the referenced
+	// resource, just like a reference created in the transaction itself.
+	//
+	// The initializer receives a function argument
+	// and uses it to pass a reference-producing closure back to the transaction.
+	// The transaction creates a resource,
+	// takes a reference through that closure,
+	// destroys the resource,
+	// and reads the reference again.
+	// The read must abort.
+	//
+	// The "reference created in transaction" case is the baseline:
+	// the closure is defined in the transaction, not the initializer.
+
+	test := func(t *testing.T, referenceCreatedInInitializer bool) {
+
+		t.Parallel()
+
+		runtime := NewTestRuntime()
+
+		// 0x1 defines the resource type, so that both the transaction and the
+		// deployed contract can name it.
+		library := common.MustBytesToAddress([]byte{0x1})
+		// 0x2 deploys the contract with the initializer.
+		deployer := common.MustBytesToAddress([]byte{0x2})
+
+		accountCodes := map[common.Location][]byte{}
+		var signers []common.Address
+
+		runtimeInterface := &TestRuntimeInterface{
+			OnGetCode: func(location Location) ([]byte, error) {
+				return accountCodes[location], nil
+			},
+			Storage: NewTestLedger(nil, nil),
+			OnGetSigningAccounts: func() ([]Address, error) {
+				return signers, nil
+			},
+			OnResolveLocation: NewSingleIdentifierLocationResolver(t),
+			OnGetAccountContractCode: func(location common.AddressLocation) ([]byte, error) {
+				return accountCodes[location], nil
+			},
+			OnUpdateAccountContractCode: func(location common.AddressLocation, code []byte) error {
+				accountCodes[location] = code
+				return nil
+			},
+			OnEmitEvent:  func(_ cadence.Event) error { return nil },
+			OnProgramLog: func(_ string) {},
+		}
+
+		nextTransactionLocation := NewTransactionLocationGenerator()
+
+		execute := func(source string, ss ...common.Address) error {
+			signers = ss
+			runtimeInterface.Programs = nil
+			return runtime.ExecuteTransaction(
+				Script{
+					Source: []byte(source),
+				},
+				Context{
+					Interface: runtimeInterface,
+					Location:  nextTransactionLocation(),
+					UseVM:     *compile,
+				},
+			)
+		}
+
+		const libraryContract = `
+          access(all) contract Lib {
+              access(all) resource R {
+                  access(all) var n: Int
+                  init() { self.n = 42 }
+              }
+              access(all) fun make(): @R {
+                  return <- create R()
+              }
+          }
+        `
+		err := execute(
+			string(DeploymentTransaction("Lib", []byte(libraryContract))),
+			library,
+		)
+		require.NoError(t, err)
+
+		// The initializer passes back a closure that, given a reference to an
+		// array of resources, returns a reference to the first element.
+		// That element reference is created where the closure runs,
+		// in the initializer.
+		const contract = `
+          import Lib from 0x1
+
+          access(all) contract Test {
+              init(receiver: fun(fun(&[Lib.R]): &Lib.R): Void) {
+                  receiver(fun (array: &[Lib.R]): &Lib.R {
+                      return array[0]
+                  })
+              }
+          }
+        `
+		contractCode := hex.EncodeToString([]byte(contract))
+
+		var deploy string
+		if referenceCreatedInInitializer {
+			deploy = fmt.Sprintf(`
+              import Lib from 0x1
+
+              transaction {
+                  prepare(signer: auth(Contracts) &Account) {
+                      var getRef: (fun(&[Lib.R]): &Lib.R)? = nil
+                      let receiver = fun (f: fun(&[Lib.R]): &Lib.R): Void {
+                          getRef = f
+                      }
+                      signer.contracts.add(name: "Test", code: "%s".decodeHex(), receiver)
+
+                      let array: @[Lib.R] <- [<- Lib.make()]
+                      let arrayRef = &array as &[Lib.R]
+
+                      // Created in the initializer.
+                      let ref = getRef!(arrayRef)
+                      log(ref.n)
+
+                      destroy array
+
+                      // Must abort: the reference was invalidated by the destroy.
+                      log(ref.n)
+                  }
+              }
+            `, contractCode)
+		} else {
+			deploy = fmt.Sprintf(`
+              import Lib from 0x1
+
+              transaction {
+                  prepare(signer: auth(Contracts) &Account) {
+                      let receiver = fun (f: fun(&[Lib.R]): &Lib.R): Void {}
+                      signer.contracts.add(name: "Test", code: "%s".decodeHex(), receiver)
+
+                      let getRef = fun (array: &[Lib.R]): &Lib.R {
+                          return array[0]
+                      }
+
+                      let array: @[Lib.R] <- [<- Lib.make()]
+                      let arrayRef = &array as &[Lib.R]
+
+                      // Created in the transaction.
+                      let ref = getRef(arrayRef)
+                      log(ref.n)
+
+                      destroy array
+
+                      // Must abort: the reference was invalidated by the destroy.
+                      log(ref.n)
+                  }
+              }
+            `, contractCode)
+		}
+
+		err = execute(deploy, deployer)
+		RequireError(t, err)
+		require.ErrorContains(t, err, "has been moved or destroyed")
+	}
+
+	// On the compiled VM the closure is not delivered back across the deployment
+	// boundary, so this exercises only the interpreter.
+	if *compile {
+		return
+	}
+
+	t.Run("reference created in initializer", func(t *testing.T) {
+		test(t, true)
+	})
+
+	t.Run("reference created in transaction", func(t *testing.T) {
+		test(t, false)
+	})
+}
+
+func TestRuntimeContractDeploymentNotEffectiveInSameTransaction(t *testing.T) {
+
+	t.Parallel()
+
+	// A deployed contract's initializer runs in a sub-interpreter
+	// that shares the deploying transaction's state.
+	// The new contract must still not become usable for the rest of that transaction,
+	// because its value is not committed until the transaction completes.
+	//
+	// Here a contract the transaction imports tries to borrow the contract that
+	// the same transaction is adding.
+	// The attempt must fail with a clear error,
+	// not find the contract and not crash.
+
+	// The compiled VM runs the initializer with its own context (see the TODO
+	// in vmEnvironment.LoadContractValue), so it shares nothing to leak and this
+	// exercises only the interpreter.
+	if *compile {
+		t.Skip("interpreter-only; the VM does not yet share the deploying context")
+	}
+
+	runtime := NewTestRuntime()
+
+	user := common.MustBytesToAddress([]byte{0x1})
+	deployer := common.MustBytesToAddress([]byte{0x2})
+
+	accountCodes := map[common.Location][]byte{}
+	var signers []common.Address
+
+	runtimeInterface := &TestRuntimeInterface{
+		OnGetCode: func(location Location) ([]byte, error) {
+			return accountCodes[location], nil
+		},
+		Storage: NewTestLedger(nil, nil),
+		OnGetSigningAccounts: func() ([]Address, error) {
+			return signers, nil
+		},
+		OnResolveLocation: NewSingleIdentifierLocationResolver(t),
+		OnGetAccountContractCode: func(location common.AddressLocation) ([]byte, error) {
+			return accountCodes[location], nil
+		},
+		OnUpdateAccountContractCode: func(location common.AddressLocation, code []byte) error {
+			accountCodes[location] = code
+			return nil
+		},
+		OnEmitEvent: func(_ cadence.Event) error { return nil },
+	}
+
+	nextTransactionLocation := NewTransactionLocationGenerator()
+
+	execute := func(source string, ss ...common.Address) error {
+		signers = ss
+		runtimeInterface.Programs = nil
+		return runtime.ExecuteTransaction(
+			Script{
+				Source: []byte(source),
+			},
+			Context{
+				Interface: runtimeInterface,
+				Location:  nextTransactionLocation(),
+				UseVM:     *compile,
+			},
+		)
+	}
+
+	// 0x1 holds a contract interface and a helper contract. The helper borrows
+	// the contract named "C" from a given account.
+	const interfaceContract = `
+      access(all) contract interface Greeting {
+          access(all) fun hello(): String
+      }
+    `
+	err := execute(
+		string(DeploymentTransaction("Greeting", []byte(interfaceContract))),
+		user,
+	)
+	require.NoError(t, err)
+
+	const helperContract = `
+      import Greeting from 0x1
+
+      access(all) contract Helper {
+          access(all) fun borrows(_ address: Address): Bool {
+              return getAccount(address).contracts.borrow<&{Greeting}>(name: "C") != nil
+          }
+      }
+    `
+	err = execute(
+		string(DeploymentTransaction("Helper", []byte(helperContract))),
+		user,
+	)
+	require.NoError(t, err)
+
+	// 0x2 adds contract "C" and, in the same transaction, asks the helper to
+	// borrow it.
+	const addedContract = `
+      import Greeting from 0x1
+
+      access(all) contract C: Greeting {
+          access(all) fun hello(): String { return "hi" }
+      }
+    `
+	deploy := fmt.Sprintf(`
+      import Helper from 0x1
+
+      transaction {
+          prepare(signer: auth(Contracts) &Account) {
+              signer.contracts.add(name: "C", code: "%s".decodeHex())
+              Helper.borrows(0x2)
+          }
+      }
+    `, hex.EncodeToString([]byte(addedContract)))
+
+	err = execute(deploy, deployer)
+	RequireError(t, err)
+	require.ErrorContains(t, err, "failed to load contract")
+}
+
+func TestRuntimeContractDeploymentInitializerFailureUnregistersSubInterpreter(t *testing.T) {
+	skipContractDeploymentOnVM(t)
+
+	t.Parallel()
+
+	contractLocation := common.AddressLocation{
+		Address: common.MustBytesToAddress([]byte{0x1}),
+		Name:    "Test",
+	}
+	contract := []byte(`
+      access(all) contract Test {
+          init(_ succeeds: Bool) {
+              assert(succeeds, message: "initializer aborted")
+          }
+      }
+    `)
+	transaction := fmt.Appendf(nil, `
+      transaction {
+          prepare(signer: auth(AddContract) &Account) {
+              let code = "%x".decodeHex()
+              expectInitializerFailure(fun () {
+                  signer.contracts.add(name: "Test", code: code, false)
+              })
+              signer.contracts.add(name: "Test", code: code, true)
+          }
+      }
+    `, contract)
+
+	var accountCode []byte
+	runtimeInterface := &TestRuntimeInterface{
+		Storage: NewTestLedger(nil, nil),
+		OnGetSigningAccounts: func() ([]Address, error) {
+			return []Address{contractLocation.Address}, nil
+		},
+		OnGetAccountContractCode: func(_ common.AddressLocation) ([]byte, error) {
+			return accountCode, nil
+		},
+		OnUpdateAccountContractCode: func(location common.AddressLocation, code []byte) error {
+			assert.Equal(t, contractLocation, location)
+			accountCode = code
+			return nil
+		},
+		OnEmitEvent: func(_ cadence.Event) error { return nil },
+	}
+
+	environment := newTransactionEnvironment()
+	callbackType := &sema.FunctionType{ReturnTypeAnnotation: sema.VoidTypeAnnotation}
+	environment.DeclareValue(
+		stdlib.NewInterpreterStandardLibraryStaticFunction(
+			"expectInitializerFailure",
+			&sema.FunctionType{
+				Parameters: []sema.Parameter{
+					{
+						Label:          sema.ArgumentLabelNotRequired,
+						Identifier:     "deploy",
+						TypeAnnotation: sema.NewTypeAnnotation(callbackType),
+					},
+				},
+				ReturnTypeAnnotation: sema.VoidTypeAnnotation,
+			},
+			"",
+			func(
+				context interpreter.NativeFunctionContext,
+				_ interpreter.TypeArgumentsIterator,
+				_ interpreter.ArgumentTypesIterator,
+				_ interpreter.Value,
+				args []interpreter.Value,
+			) interpreter.Value {
+				// Catch the initializer error in Go
+				// so the same transaction can retry the deployment.
+				inter := context.(*interpreter.Interpreter)
+				deploy := args[0].(interpreter.FunctionValue)
+				_, err := interpreter.InvokeFunctionValue(inter, deploy, nil, nil, nil, sema.VoidType)
+				var assertionError *stdlib.AssertionError
+				require.ErrorAs(t, err, &assertionError)
+				assert.Equal(t, "initializer aborted", assertionError.Message)
+				assert.Equal(t, contractLocation, assertionError.Location)
+				assert.Nil(t, inter.LoadedSubInterpreter(contractLocation), "failed deployment left a registered sub-interpreter")
+				assert.Empty(t, accountCode)
+				return interpreter.Void
+			},
+		),
+		nil,
+	)
+
+	runtime := NewTestRuntime()
+	err := runtime.ExecuteTransaction(
+		Script{Source: transaction},
+		Context{
+			Interface:   runtimeInterface,
+			Environment: environment,
+			Location:    NewTransactionLocationGenerator()(),
+			UseVM:       *compile,
+		},
+	)
+	require.NoError(t, err)
+	assert.Equal(t, contract, accountCode)
+}
+
+func TestRuntimeContractDeploymentNotSupportedOnVM(t *testing.T) {
+
+	t.Parallel()
+
+	// The compiled VM runs a contract initializer in a child VM that shares the
+	// deploying VM's context (vm.NewChildVM), which is not implemented yet.
+	// Until it is, deploying a contract on the VM must fail with a clear error
+	// rather than run the initializer with its own, unshared context.
+	//
+	// This forces the VM regardless of the -compile flag.
+
+	runtime := NewTestRuntime()
+
+	deployer := common.MustBytesToAddress([]byte{0x1})
+
+	accountCodes := map[common.Location][]byte{}
+	var signers []common.Address
+
+	runtimeInterface := &TestRuntimeInterface{
+		OnGetCode: func(location Location) ([]byte, error) {
+			return accountCodes[location], nil
+		},
+		Storage: NewTestLedger(nil, nil),
+		OnGetSigningAccounts: func() ([]Address, error) {
+			return signers, nil
+		},
+		OnResolveLocation: NewSingleIdentifierLocationResolver(t),
+		OnGetAccountContractCode: func(location common.AddressLocation) ([]byte, error) {
+			return accountCodes[location], nil
+		},
+		OnUpdateAccountContractCode: func(location common.AddressLocation, code []byte) error {
+			accountCodes[location] = code
+			return nil
+		},
+		OnEmitEvent: func(_ cadence.Event) error { return nil },
+	}
+
+	const contract = `access(all) contract Test {}`
+
+	signers = []common.Address{deployer}
+	err := runtime.ExecuteTransaction(
+		Script{
+			Source: DeploymentTransaction("Test", []byte(contract)),
+		},
+		Context{
+			Interface: runtimeInterface,
+			Location:  NewTransactionLocationGenerator()(),
+			UseVM:     true,
+		},
+	)
+	RequireError(t, err)
+	require.ErrorContains(t, err, "NewChildVM is not implemented yet")
+}
+
+func TestRuntimeContractDeploymentInitializerReferenceUseAfterMove(t *testing.T) {
+
+	t.Parallel()
+
+	skipContractDeploymentOnVM(t)
+
+	// A contract initializer hands a reference-producing closure back to the
+	// deploying transaction through a callback.
+	// A reference the transaction obtains through that closure
+	// must be invalidated when the transaction moves the referenced resource,
+	// so the resource cannot be used again after the move.
+	//
+	// This is the core of a value-duplication attack, reduced to the gist:
+	// the holder's inner vault is moved out while the holder stays alive
+	// (as a deposit that keeps the deposited resource would),
+	// then the smuggled reference withdraws from the moved vault again.
+	// That second use must abort.
+
+	runtime := NewTestRuntime()
+
+	address := common.MustBytesToAddress([]byte{0x1})
+
+	accountCodes := map[common.Location][]byte{}
+	var signers []common.Address
+
+	runtimeInterface := &TestRuntimeInterface{
+		OnGetCode: func(location Location) ([]byte, error) {
+			return accountCodes[location], nil
+		},
+		Storage: NewTestLedger(nil, nil),
+		OnGetSigningAccounts: func() ([]Address, error) {
+			return signers, nil
+		},
+		OnResolveLocation: NewSingleIdentifierLocationResolver(t),
+		OnGetAccountContractCode: func(location common.AddressLocation) ([]byte, error) {
+			return accountCodes[location], nil
+		},
+		OnUpdateAccountContractCode: func(location common.AddressLocation, code []byte) error {
+			accountCodes[location] = code
+			return nil
+		},
+		OnEmitEvent: func(_ cadence.Event) error { return nil },
+	}
+
+	nextTransactionLocation := NewTransactionLocationGenerator()
+
+	execute := func(source string, ss ...common.Address) error {
+		signers = ss
+		runtimeInterface.Programs = nil
+		return runtime.ExecuteTransaction(
+			Script{
+				Source: []byte(source),
+			},
+			Context{
+				Interface: runtimeInterface,
+				Location:  nextTransactionLocation(),
+				UseVM:     *compile,
+			},
+		)
+	}
+
+	// A holder keeps its inner vault alive after the vault is moved out:
+	// take() swaps in a fresh empty vault and returns the original.
+	const holderContract = `
+      access(all) contract VaultHolder {
+
+          access(all) resource Vault {
+              access(all) var balance: Int
+              init(balance: Int) { self.balance = balance }
+              access(all) fun withdraw(amount: Int): @Vault {
+                  self.balance = self.balance - amount
+                  return <- create Vault(balance: amount)
+              }
+          }
+
+          access(all) resource Holder {
+              access(all) var vault: @Vault
+              init(vault: @Vault) { self.vault <- vault }
+              access(all) fun take(): @Vault {
+                  let taken <- self.vault <- create Vault(balance: 0)
+                  return <- taken
+              }
+          }
+
+          access(all) fun makeVault(balance: Int): @Vault {
+              return <- create Vault(balance: balance)
+          }
+
+          access(all) fun makeHolder(_ vault: @Vault): @Holder {
+              return <- create Holder(vault: <- vault)
+          }
+      }
+    `
+	err := execute(
+		string(DeploymentTransaction("VaultHolder", []byte(holderContract))),
+		address,
+	)
+	require.NoError(t, err)
+
+	// The initializer passes back a closure that returns a reference to the
+	// holder's inner vault. That reference is created where the closure runs,
+	// in the initializer.
+	const smugglerContract = `
+      import VaultHolder from 0x1
+
+      access(all) contract Smuggler {
+          init(receiver: fun(fun(&VaultHolder.Holder): &VaultHolder.Vault): Void) {
+              receiver(fun (holder: &VaultHolder.Holder): &VaultHolder.Vault {
+                  return holder.vault
+              })
+          }
+      }
+    `
+
+	deploy := fmt.Sprintf(`
+      import VaultHolder from 0x1
+
+      transaction {
+          prepare(signer: auth(Contracts) &Account) {
+              var smuggled: [fun(&VaultHolder.Holder): &VaultHolder.Vault] = []
+              signer.contracts.add(
+                  name: "Smuggler",
+                  code: "%s".decodeHex(),
+                  fun (f: fun(&VaultHolder.Holder): &VaultHolder.Vault) {
+                      smuggled.append(f)
+                  }
+              )
+
+              let holder <- VaultHolder.makeHolder(<- VaultHolder.makeVault(balance: 100))
+
+              // Reference to the inner vault, created in the initializer.
+              let zombie = smuggled[0](&holder as &VaultHolder.Holder)
+
+              // Move the vault out of the holder; the holder stays alive.
+              let moved <- holder.take()
+
+              // Use-after-move: the reference points at the moved vault.
+              // It must be invalid now, so this withdraw aborts.
+              let stolen <- zombie.withdraw(amount: 100)
+
+              destroy stolen
+              destroy moved
+              destroy holder
+          }
+      }
+    `, hex.EncodeToString([]byte(smugglerContract)))
+
+	err = execute(deploy, address)
+	RequireError(t, err)
+	require.ErrorContains(t, err, "has been moved or destroyed")
+}
+
+func TestRuntimeContractDeploymentInitializerDestroyInvalidation(t *testing.T) {
+
+	t.Parallel()
+
+	skipContractDeploymentOnVM(t)
+
+	// The mirror of TestRuntimeContractDeploymentInitializerReferenceInvalidation:
+	// the reference is created in the deploying transaction,
+	// and the referenced resource is destroyed
+	// by code that runs in the contract initializer.
+	//
+	// The transaction creates a resource in an array,
+	// takes a reference to that element,
+	// and hands an authorized reference to the array to the initializer.
+	// The initializer removes the element and destroys it.
+	// The transaction then reads its reference again.
+	// The read must abort.
+
+	runtime := NewTestRuntime()
+
+	address := common.MustBytesToAddress([]byte{0x1})
+
+	accountCodes := map[common.Location][]byte{}
+	var signers []common.Address
+
+	runtimeInterface := &TestRuntimeInterface{
+		OnGetCode: func(location Location) ([]byte, error) {
+			return accountCodes[location], nil
+		},
+		Storage: NewTestLedger(nil, nil),
+		OnGetSigningAccounts: func() ([]Address, error) {
+			return signers, nil
+		},
+		OnResolveLocation: NewSingleIdentifierLocationResolver(t),
+		OnGetAccountContractCode: func(location common.AddressLocation) ([]byte, error) {
+			return accountCodes[location], nil
+		},
+		OnUpdateAccountContractCode: func(location common.AddressLocation, code []byte) error {
+			accountCodes[location] = code
+			return nil
+		},
+		OnEmitEvent:  func(_ cadence.Event) error { return nil },
+		OnProgramLog: func(_ string) {},
+	}
+
+	nextTransactionLocation := NewTransactionLocationGenerator()
+
+	execute := func(source string, ss ...common.Address) error {
+		signers = ss
+		runtimeInterface.Programs = nil
+		return runtime.ExecuteTransaction(
+			Script{
+				Source: []byte(source),
+			},
+			Context{
+				Interface: runtimeInterface,
+				Location:  nextTransactionLocation(),
+				UseVM:     *compile,
+			},
+		)
+	}
+
+	const libraryContract = `
+      access(all) contract Lib {
+          access(all) resource R {
+              access(all) var n: Int
+              init() { self.n = 42 }
+          }
+          access(all) fun make(): @R {
+              return <- create R()
+          }
+      }
+    `
+	err := execute(
+		string(DeploymentTransaction("Lib", []byte(libraryContract))),
+		address,
+	)
+	require.NoError(t, err)
+
+	const destroyerContract = `
+      import Lib from 0x1
+
+      access(all) contract Destroyer {
+          init(array: auth(Mutate) &[Lib.R]) {
+              destroy array.remove(at: 0)
+          }
+      }
+    `
+
+	deploy := fmt.Sprintf(`
+      import Lib from 0x1
+
+      transaction {
+          prepare(signer: auth(Contracts) &Account) {
+              let array: @[Lib.R] <- [<- Lib.make()]
+              let arrayRef = &array as auth(Mutate) &[Lib.R]
+
+              // Created in the transaction.
+              let ref = &array[0] as &Lib.R
+              log(ref.n)
+
+              // Destroyed by code running in the initializer.
+              signer.contracts.add(
+                  name: "Destroyer",
+                  code: "%s".decodeHex(),
+                  arrayRef
+              )
+
+              // Must abort: the reference was invalidated by the destroy.
+              log(ref.n)
+
+              destroy array
+          }
+      }
+    `, hex.EncodeToString([]byte(destroyerContract)))
+
+	err = execute(deploy, address)
+	RequireError(t, err)
+	require.ErrorContains(t, err, "has been moved or destroyed")
 }

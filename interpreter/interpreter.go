@@ -6855,6 +6855,25 @@ func (interpreter *Interpreter) ReferencedResourceKindedValues(valueID atree.Val
 	return interpreter.SharedState.referencedResourceKindedValues[valueID]
 }
 
+// LoadedSubInterpreter returns the sub-interpreter registered for the location,
+// or nil if none is registered.
+func (interpreter *Interpreter) LoadedSubInterpreter(location common.Location) *Interpreter {
+	return interpreter.SharedState.allInterpreters[location]
+}
+
+// SetLoadedSubInterpreter registers the sub-interpreter for the location,
+// or unregisters it when subInterpreter is nil.
+func (interpreter *Interpreter) SetLoadedSubInterpreter(
+	location common.Location,
+	subInterpreter *Interpreter,
+) {
+	if subInterpreter == nil {
+		delete(interpreter.SharedState.allInterpreters, location)
+		return
+	}
+	interpreter.SharedState.allInterpreters[location] = subInterpreter
+}
+
 // CanonicalAtreeContainer returns the cached canonical Cadence-level
 // wrapper (ArrayValue, DictionaryValue, or CompositeValue) for the given
 // atree value ID, or nil if none has been recorded yet.

@@ -40,6 +40,7 @@ import (
 )
 
 func TestRuntimePredeclaredValues(t *testing.T) {
+	skipContractDeploymentOnVM(t)
 
 	t.Parallel()
 

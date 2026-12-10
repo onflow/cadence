@@ -140,6 +140,7 @@ func invokeTestContractFunction(
 }
 
 func TestRuntimeInvokeContractFunctionEnumValidation(t *testing.T) {
+	skipContractDeploymentOnVM(t)
 
 	t.Parallel()
 
@@ -197,6 +198,7 @@ func TestRuntimeInvokeContractFunctionEnumValidation(t *testing.T) {
 }
 
 func TestRuntimeInvokeContractFunctionArgumentValidation(t *testing.T) {
+	skipContractDeploymentOnVM(t)
 
 	t.Parallel()
 

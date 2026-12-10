@@ -161,6 +161,7 @@ func TestRuntimeReturnAuthAccount(t *testing.T) {
 }
 
 func TestRuntimeAccountFieldsOnContext(t *testing.T) {
+	skipContractDeploymentOnVM(t)
 
 	t.Parallel()
 
@@ -2142,6 +2143,7 @@ func TestRuntimePublicKey(t *testing.T) {
 }
 
 func TestRuntimeAuthAccountContracts(t *testing.T) {
+	skipContractDeploymentOnVM(t)
 
 	t.Parallel()
 
