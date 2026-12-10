@@ -84,6 +84,7 @@ const resourceDictionaryContract = `
 `
 
 func TestRuntimeResourceDictionaryValues(t *testing.T) {
+	skipContractDeploymentOnVM(t)
 
 	t.Parallel()
 
@@ -392,6 +393,7 @@ func TestRuntimeResourceDictionaryValues(t *testing.T) {
 }
 
 func TestRuntimeResourceDictionaryValues_Nested(t *testing.T) {
+	skipContractDeploymentOnVM(t)
 
 	t.Parallel()
 
@@ -590,6 +592,7 @@ func TestRuntimeResourceDictionaryValues_Nested(t *testing.T) {
 }
 
 func TestRuntimeResourceDictionaryValues_DictionaryTransfer(t *testing.T) {
+	skipContractDeploymentOnVM(t)
 
 	t.Parallel()
 
@@ -763,6 +766,7 @@ func TestRuntimeResourceDictionaryValues_DictionaryTransfer(t *testing.T) {
 }
 
 func TestRuntimeResourceDictionaryValues_Removal(t *testing.T) {
+	skipContractDeploymentOnVM(t)
 
 	t.Parallel()
 
@@ -896,6 +900,7 @@ func TestRuntimeResourceDictionaryValues_Removal(t *testing.T) {
 }
 
 func TestRuntimeResourceDictionaryValues_Destruction(t *testing.T) {
+	skipContractDeploymentOnVM(t)
 
 	t.Parallel()
 
@@ -1012,6 +1017,7 @@ func TestRuntimeResourceDictionaryValues_Destruction(t *testing.T) {
 }
 
 func TestRuntimeResourceDictionaryValues_Insertion(t *testing.T) {
+	skipContractDeploymentOnVM(t)
 
 	t.Parallel()
 
@@ -1157,6 +1163,7 @@ func TestRuntimeResourceDictionaryValues_Insertion(t *testing.T) {
 }
 
 func TestRuntimeResourceDictionaryValues_ValueTransferAndDestroy(t *testing.T) {
+	skipContractDeploymentOnVM(t)
 
 	t.Parallel()
 

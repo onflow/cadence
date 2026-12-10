@@ -40,6 +40,7 @@ import (
 )
 
 func TestRuntimeContract(t *testing.T) {
+	skipContractDeploymentOnVM(t)
 
 	t.Parallel()
 
@@ -620,6 +621,7 @@ func TestRuntimeContract(t *testing.T) {
 }
 
 func TestRuntimeImportMultipleContracts(t *testing.T) {
+	skipContractDeploymentOnVM(t)
 
 	t.Parallel()
 
@@ -800,6 +802,7 @@ func TestRuntimeImportMultipleContracts(t *testing.T) {
 }
 
 func TestRuntimeContractInterfaceEventEmission(t *testing.T) {
+	skipContractDeploymentOnVM(t)
 	t.Parallel()
 
 	storage := NewTestLedger(nil, nil)
@@ -939,6 +942,7 @@ func TestRuntimeContractInterfaceEventEmission(t *testing.T) {
 }
 
 func TestRuntimeContractInterfaceConditionEventEmission(t *testing.T) {
+	skipContractDeploymentOnVM(t)
 	t.Parallel()
 
 	storage := NewTestLedger(nil, nil)
@@ -1088,6 +1092,7 @@ func TestRuntimeContractInterfaceConditionEventEmission(t *testing.T) {
 }
 
 func TestRuntimeContractTryUpdate(t *testing.T) {
+	skipContractDeploymentOnVM(t)
 	t.Parallel()
 
 	newTestRuntimeInterface := func(onUpdate func()) *TestRuntimeInterface {

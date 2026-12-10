@@ -1719,6 +1719,7 @@ type AccountContractAdditionHandler interface {
 	)
 	ContractUpdateRecorded(location common.AddressLocation) bool
 	LoadContractValue(
+		context interpreter.InvocationContext,
 		location common.AddressLocation,
 		program *interpreter.Program,
 		name string,
@@ -2065,6 +2066,7 @@ func changeAccountContracts(
 	}
 
 	err = updateAccountContractCode(
+		context,
 		handler,
 		location,
 		program,
@@ -2293,6 +2295,7 @@ type updateAccountContractCodeOptions struct {
 // updateAccountContractCode updates an account contract's code.
 // This function is only used for the new account code/contract API.
 func updateAccountContractCode(
+	context interpreter.InvocationContext,
 	handler AccountContractAdditionHandler,
 	location common.AddressLocation,
 	program *interpreter.Program,
@@ -2330,6 +2333,7 @@ func updateAccountContractCode(
 
 	if createContract {
 		contractValue, err = instantiateContract(
+			context,
 			handler,
 			location,
 			program,
@@ -2394,6 +2398,7 @@ func (e *InvalidContractArgumentError) Error() string {
 }
 
 func instantiateContract(
+	context interpreter.InvocationContext,
 	handler AccountContractAdditionHandler,
 	location common.AddressLocation,
 	program *interpreter.Program,
@@ -2463,6 +2468,7 @@ func instantiateContract(
 	// If the contract is not the deployed contract, load it from storage.
 
 	return handler.LoadContractValue(
+		context,
 		location,
 		program,
 		contractType.Identifier,

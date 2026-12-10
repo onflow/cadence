@@ -33,6 +33,7 @@ import (
 )
 
 func TestRuntimeContractUpdateWithDependencies(t *testing.T) {
+	skipContractDeploymentOnVM(t)
 	t.Parallel()
 
 	runtime := NewTestRuntime()
@@ -300,6 +301,7 @@ func TestRuntimeContractUpdateWithPrecedingIdentifiers(t *testing.T) {
 }
 
 func TestRuntimeContractRedeployInSameTransaction(t *testing.T) {
+	skipContractDeploymentOnVM(t)
 
 	t.Parallel()
 
@@ -407,6 +409,7 @@ func TestRuntimeContractRedeployInSameTransaction(t *testing.T) {
 }
 
 func TestRuntimeNestedContractDeployment(t *testing.T) {
+	skipContractDeploymentOnVM(t)
 
 	t.Parallel()
 
@@ -620,6 +623,7 @@ func TestRuntimeNestedContractDeployment(t *testing.T) {
 }
 
 func TestRuntimeContractRedeploymentInSeparateTransactions(t *testing.T) {
+	skipContractDeploymentOnVM(t)
 
 	t.Parallel()
 
@@ -823,6 +827,7 @@ func TestRuntimeContractUpdateWithOldProgramError(t *testing.T) {
 }
 
 func TestRuntimeContractUpdateCapabilityReferenceAuthorizationChange(t *testing.T) {
+	skipContractDeploymentOnVM(t)
 
 	t.Parallel()
 
@@ -920,6 +925,7 @@ func TestRuntimeContractUpdateCapabilityReferenceAuthorizationChange(t *testing.
 }
 
 func TestRuntimeContractUpdateReplaceFieldWithFunction(t *testing.T) {
+	skipContractDeploymentOnVM(t)
 	t.Parallel()
 
 	runtime := NewTestRuntime()

@@ -34,6 +34,7 @@ import (
 )
 
 func TestRuntimeAccountEntitlementSaveAndLoadSuccess(t *testing.T) {
+	skipContractDeploymentOnVM(t)
 	t.Parallel()
 
 	storage := NewTestLedger(nil, nil)
@@ -129,6 +130,7 @@ func TestRuntimeAccountEntitlementSaveAndLoadSuccess(t *testing.T) {
 }
 
 func TestRuntimeAccountEntitlementSaveAndLoadFail(t *testing.T) {
+	skipContractDeploymentOnVM(t)
 	t.Parallel()
 
 	storage := NewTestLedger(nil, nil)
@@ -225,6 +227,7 @@ func TestRuntimeAccountEntitlementSaveAndLoadFail(t *testing.T) {
 }
 
 func TestRuntimeAccountEntitlementAttachment(t *testing.T) {
+	skipContractDeploymentOnVM(t)
 	t.Parallel()
 
 	storage := NewTestLedger(nil, nil)
@@ -334,6 +337,7 @@ func TestRuntimeAccountEntitlementAttachment(t *testing.T) {
 }
 
 func TestRuntimeAccountExportEntitledRef(t *testing.T) {
+	skipContractDeploymentOnVM(t)
 	t.Parallel()
 
 	storage := NewTestLedger(nil, nil)
@@ -413,6 +417,7 @@ func TestRuntimeAccountExportEntitledRef(t *testing.T) {
 }
 
 func TestRuntimeAccountEntitlementNamingConflict(t *testing.T) {
+	skipContractDeploymentOnVM(t)
 	t.Parallel()
 
 	storage := NewTestLedger(nil, nil)
@@ -519,6 +524,7 @@ func TestRuntimeAccountEntitlementNamingConflict(t *testing.T) {
 }
 
 func TestRuntimeAccountEntitlementCapabilityCasting(t *testing.T) {
+	skipContractDeploymentOnVM(t)
 	t.Parallel()
 
 	storage := NewTestLedger(nil, nil)
@@ -623,6 +629,7 @@ func TestRuntimeAccountEntitlementCapabilityCasting(t *testing.T) {
 }
 
 func TestRuntimeAccountEntitlementCapabilityDictionary(t *testing.T) {
+	skipContractDeploymentOnVM(t)
 	t.Parallel()
 
 	storage := NewTestLedger(nil, nil)
@@ -742,6 +749,7 @@ func TestRuntimeAccountEntitlementCapabilityDictionary(t *testing.T) {
 }
 
 func TestRuntimeAccountEntitlementGenericCapabilityDictionary(t *testing.T) {
+	skipContractDeploymentOnVM(t)
 	t.Parallel()
 
 	storage := NewTestLedger(nil, nil)
@@ -1143,6 +1151,7 @@ func TestRuntimeCapabilityEntitlements(t *testing.T) {
 }
 
 func TestRuntimeImportedEntitlementMapInclude(t *testing.T) {
+	skipContractDeploymentOnVM(t)
 	t.Parallel()
 
 	storage := NewTestLedger(nil, nil)

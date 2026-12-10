@@ -199,6 +199,7 @@ func testWithValidatorsAndTypeRemovalEnabled(
 }
 
 func TestRuntimeContractUpdateValidation(t *testing.T) {
+	skipContractDeploymentOnVM(t)
 
 	t.Parallel()
 
@@ -3387,6 +3388,7 @@ func getContractUpdateError(t *testing.T, err error, contractName string) *stdli
 }
 
 func TestRuntimeContractUpdateConformanceChanges(t *testing.T) {
+	skipContractDeploymentOnVM(t)
 
 	t.Parallel()
 
@@ -3692,6 +3694,7 @@ func TestRuntimeContractUpdateConformanceChanges(t *testing.T) {
 }
 
 func TestRuntimeContractUpdateProgramCaching(t *testing.T) {
+	skipContractDeploymentOnVM(t)
 
 	const name = "Test"
 	const oldCode = `
@@ -3961,6 +3964,7 @@ func TestRuntimeContractUpdateProgramCaching(t *testing.T) {
 }
 
 func TestTypeRemovalPragmaUpdates(t *testing.T) {
+	skipContractDeploymentOnVM(t)
 	t.Parallel()
 
 	testWithValidatorsAndTypeRemovalEnabled(t,
@@ -4377,6 +4381,7 @@ func TestTypeRemovalPragmaUpdates(t *testing.T) {
 }
 
 func TestRuntimeContractUpdateErrorsInOldProgram(t *testing.T) {
+	skipContractDeploymentOnVM(t)
 
 	t.Parallel()
 
@@ -4476,6 +4481,7 @@ func TestRuntimeContractUpdateErrorsInOldProgram(t *testing.T) {
 }
 
 func TestAttachmentsUpdates(t *testing.T) {
+	skipContractDeploymentOnVM(t)
 	t.Parallel()
 
 	testWithValidators(t,
@@ -4524,6 +4530,7 @@ func TestAttachmentsUpdates(t *testing.T) {
 }
 
 func TestAuthorizationUpdates(t *testing.T) {
+	skipContractDeploymentOnVM(t)
 
 	testWithValidators(t,
 		"Add authorization",

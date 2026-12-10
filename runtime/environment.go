@@ -386,7 +386,17 @@ func (e *InterpreterEnvironment) newContractValueHandler() interpreter.ContractV
 		}
 
 		if addressLocation, ok := contractLocation.(common.AddressLocation); ok {
-			return loadContractValue(inter, addressLocation, e.storage)
+			contractValue := loadContractValue(inter, addressLocation, e.storage)
+			if contractValue == nil {
+				// The contract has code but no stored value.
+				// This happens while the contract is being deployed
+				// in the current transaction:
+				// its value is not committed yet, so it cannot be used.
+				// Fail with a user error instead of returning a nil value
+				// that the caller would dereference.
+				panic(errors.NewDefaultUserError("failed to load contract: %s", contractLocation))
+			}
+			return contractValue
 		}
 
 		panic(errors.NewDefaultUserError("failed to load contract: %s", contractLocation))
@@ -468,6 +478,7 @@ func (e *InterpreterEnvironment) newOnInvokedFunctionReturnHandler() func(_ *int
 }
 
 func (e *InterpreterEnvironment) LoadContractValue(
+	context interpreter.InvocationContext,
 	location common.AddressLocation,
 	program *interpreter.Program,
 	name string,
@@ -481,7 +492,45 @@ func (e *InterpreterEnvironment) LoadContractValue(
 		e.deployedContractConstructorInvocation = nil
 	}()
 
-	_, inter, err := e.Interpret(location, program, nil)
+	// Important: Run the initializer in a sub-interpreter
+	// that shares the deploying interpreter's SharedState,
+	// not a new interpreter with its own fresh shared state.
+	//
+	// The SharedState holds the reference-invalidation tracking,
+	// so a separate one would let a reference created in the initializer
+	// survive a later move or destroy by the deploying transaction.
+
+	deployingInterpreter, ok := context.(*interpreter.Interpreter)
+	if !ok {
+		return nil, errors.NewUnexpectedError(
+			"cannot load contract value: unexpected invocation context type: %T",
+			context,
+		)
+	}
+
+	// The new contract must not become usable for the rest of this execution;
+	// a contract the transaction imports, for example, must not borrow it.
+	// Sharing the SharedState registers the contract in the loaded-interpreter registry,
+	// so save the previous entry for this location and restore it after the initializer runs.
+	previousSubInterpreter := deployingInterpreter.LoadedSubInterpreter(location)
+	defer func() {
+		deployingInterpreter.SetLoadedSubInterpreter(location, previousSubInterpreter)
+	}()
+
+	inter, err := deployingInterpreter.NewSubInterpreter(program, location)
+	if err != nil {
+		return nil, err
+	}
+
+	reportMetric(
+		func() {
+			err = inter.Interpret()
+		},
+		e.Interface,
+		func(metrics Metrics, duration time.Duration) {
+			metrics.ProgramInterpreted(location, duration)
+		},
+	)
 	if err != nil {
 		return nil, err
 	}

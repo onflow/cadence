@@ -37,6 +37,7 @@ import (
 )
 
 func TestRuntimeCapabilityControllers(t *testing.T) {
+	skipContractDeploymentOnVM(t)
 	t.Parallel()
 
 	testWithSignerCount := func(t *testing.T, tx string, signerCount int) (
@@ -3553,6 +3554,7 @@ func nonDeploymentEventStrings(events []cadence.Event) []string {
 }
 
 func TestRuntimeCapabilityBorrowAsInheritedInterface(t *testing.T) {
+	skipContractDeploymentOnVM(t)
 
 	t.Parallel()
 

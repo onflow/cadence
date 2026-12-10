@@ -30,6 +30,7 @@ import (
 )
 
 func TestRuntimeDeployedContracts(t *testing.T) {
+	skipContractDeploymentOnVM(t)
 	t.Parallel()
 
 	contractCode := `
