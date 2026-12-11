@@ -12729,6 +12729,7 @@ func TestRuntimeIdentifierLocationToAddressLocationRewrite(t *testing.T) {
 func TestRuntimeNestedTypeNameConfusionAcrossImports(t *testing.T) {
 
 	t.Parallel()
+	skipContractDeploymentOnVM(t)
 
 	signerAddress := common.MustBytesToAddress([]byte{0x42})
 

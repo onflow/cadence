@@ -1768,6 +1768,7 @@ func TestRuntimeCoverageWithLocationFilter(t *testing.T) {
 func TestRuntimeCoverageWithNoStatements(t *testing.T) {
 
 	t.Parallel()
+	skipContractDeploymentOnVM(t)
 
 	contract := []byte(`
 	  access(all) contract FooContract {
