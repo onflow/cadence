@@ -32,6 +32,7 @@ import (
 )
 
 func TestRuntimeCapability_borrowAndCheck(t *testing.T) {
+	skipContractDeploymentOnVM(t)
 
 	t.Parallel()
 

@@ -122,6 +122,7 @@ func TestRuntimeCyclicImport(t *testing.T) {
 }
 
 func TestRuntimeCheckCyclicImportsAfterUpdate(t *testing.T) {
+	skipContractDeploymentOnVM(t)
 
 	runtime := NewTestRuntime()
 
@@ -220,6 +221,7 @@ func TestRuntimeCheckCyclicImportsAfterUpdate(t *testing.T) {
 }
 
 func TestRuntimeCheckCyclicImportAddress(t *testing.T) {
+	skipContractDeploymentOnVM(t)
 
 	runtime := NewTestRuntime()
 
@@ -418,6 +420,7 @@ func TestRuntimeCheckCyclicImportToSelfDuringDeploy(t *testing.T) {
 }
 
 func TestRuntimeContractImport(t *testing.T) {
+	skipContractDeploymentOnVM(t)
 
 	t.Parallel()
 

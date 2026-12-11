@@ -282,6 +282,7 @@ func TestRuntimeAccountStorage(t *testing.T) {
 }
 
 func TestRuntimePublicCapabilityBorrowTypeConfusion(t *testing.T) {
+	skipContractDeploymentOnVM(t)
 
 	t.Parallel()
 
@@ -531,6 +532,7 @@ func TestRuntimeStorageReadAndBorrow(t *testing.T) {
 }
 
 func TestRuntimeTopShotContractDeployment(t *testing.T) {
+	skipContractDeploymentOnVM(t)
 
 	t.Parallel()
 
@@ -623,6 +625,7 @@ func TestRuntimeTopShotContractDeployment(t *testing.T) {
 }
 
 func TestRuntimeTopShotBatchTransfer(t *testing.T) {
+	skipContractDeploymentOnVM(t)
 
 	t.Parallel()
 
@@ -813,6 +816,7 @@ func TestRuntimeTopShotBatchTransfer(t *testing.T) {
 }
 
 func TestRuntimeBatchMintAndTransfer(t *testing.T) {
+	skipContractDeploymentOnVM(t)
 
 	if testing.Short() {
 		t.Skip()
@@ -1252,6 +1256,7 @@ func TestRuntimeStorageSaveCapability(t *testing.T) {
 }
 
 func TestRuntimeStorageReferenceCast(t *testing.T) {
+	skipContractDeploymentOnVM(t)
 
 	t.Parallel()
 
@@ -1350,6 +1355,7 @@ func TestRuntimeStorageReferenceCast(t *testing.T) {
 }
 
 func TestRuntimeStorageReferenceDowncast(t *testing.T) {
+	skipContractDeploymentOnVM(t)
 
 	t.Parallel()
 
@@ -2002,6 +2008,7 @@ func TestRuntimeSortContractUpdates(t *testing.T) {
 }
 
 func TestRuntimeMissingSlab1173(t *testing.T) {
+	skipContractDeploymentOnVM(t)
 
 	t.Parallel()
 
@@ -2158,6 +2165,7 @@ transaction {
 }
 
 func TestRuntimeReferenceOwnerAccess(t *testing.T) {
+	skipContractDeploymentOnVM(t)
 
 	t.Parallel()
 
@@ -2865,6 +2873,7 @@ func TestRuntimeNoAtreeSendOnClosedChannelDuringCommit(t *testing.T) {
 // TestRuntimeStorageEnumCase tests the writing an enum case to storage,
 // reading it back from storage, as well as using it to index into a dictionary.
 func TestRuntimeStorageEnumCase(t *testing.T) {
+	skipContractDeploymentOnVM(t)
 
 	t.Parallel()
 
@@ -3065,6 +3074,7 @@ func TestRuntimeStorageReadNoImplicitWrite(t *testing.T) {
 }
 
 func TestRuntimeStorageInternalAccess(t *testing.T) {
+	skipContractDeploymentOnVM(t)
 
 	t.Parallel()
 
@@ -3207,6 +3217,7 @@ func TestRuntimeStorageInternalAccess(t *testing.T) {
 }
 
 func TestRuntimeStorageIteration(t *testing.T) {
+	skipContractDeploymentOnVM(t)
 
 	t.Parallel()
 
@@ -4474,6 +4485,7 @@ func TestRuntimeStorageIteration(t *testing.T) {
 }
 
 func TestRuntimeStorageIteration2(t *testing.T) {
+	skipContractDeploymentOnVM(t)
 
 	t.Parallel()
 
@@ -5236,6 +5248,7 @@ func TestRuntimeStorageIteration2(t *testing.T) {
 }
 
 func TestRuntimeAccountIterationMutation(t *testing.T) {
+	skipContractDeploymentOnVM(t)
 
 	t.Parallel()
 
@@ -5852,6 +5865,7 @@ func TestRuntimeAccountIterationMutation(t *testing.T) {
 }
 
 func TestRuntimeTypeOrderInsignificance(t *testing.T) {
+	skipContractDeploymentOnVM(t)
 
 	t.Parallel()
 
@@ -6030,6 +6044,7 @@ func TestRuntimeTypeOrderInsignificance(t *testing.T) {
 }
 
 func TestRuntimeStorageReferenceBoundFunction(t *testing.T) {
+	skipContractDeploymentOnVM(t)
 
 	t.Parallel()
 
@@ -6304,6 +6319,7 @@ func TestRuntimeStorageReferenceBoundFunction(t *testing.T) {
 }
 
 func TestRuntimeStorageReferenceAccess(t *testing.T) {
+	skipContractDeploymentOnVM(t)
 
 	t.Parallel()
 

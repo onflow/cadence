@@ -51,6 +51,21 @@ import (
 
 var compile = flag.Bool("compile", false, "Run tests using the compiler")
 
+// skipContractDeploymentOnVM skips a test that deploys a contract
+// when the test runs against the compiled VM.
+//
+// On the compiled VM,
+// contract deployment runs the initializer in a child VM
+// that shares the deploying VM's context (vm.NewChildVM),
+// which is not implemented yet (see vmEnvironment.LoadContractValue).
+// Until it is, deployment fails on the VM,
+// so these tests run on the interpreter only.
+func skipContractDeploymentOnVM(t *testing.T) {
+	if *compile {
+		t.Skip("contract deployment is not yet supported on the compiled VM (vm.NewChildVM unimplemented)")
+	}
+}
+
 func newScriptEnvironment() Environment {
 	if *compile {
 		return NewScriptVMEnvironment(Config{})
@@ -524,6 +539,7 @@ func TestRuntimeTransactionWithAccount(t *testing.T) {
 }
 
 func TestRuntimeTransactionWithArguments(t *testing.T) {
+	skipContractDeploymentOnVM(t)
 
 	t.Parallel()
 
@@ -2860,6 +2876,7 @@ func TestRuntimeTransaction_CreateAccount(t *testing.T) {
 }
 
 func TestRuntimeContractAccount(t *testing.T) {
+	skipContractDeploymentOnVM(t)
 
 	t.Parallel()
 
@@ -2979,6 +2996,7 @@ func TestRuntimeContractAccount(t *testing.T) {
 }
 
 func TestRuntimeInvokeContractFunction(t *testing.T) {
+	skipContractDeploymentOnVM(t)
 
 	t.Parallel()
 
@@ -3392,6 +3410,7 @@ func TestRuntimeInvokeContractFunction(t *testing.T) {
 }
 
 func TestRuntimeInvokeContractFunctionOnContext(t *testing.T) {
+	skipContractDeploymentOnVM(t)
 
 	t.Parallel()
 
@@ -3626,6 +3645,7 @@ func TestRuntimeInvokeContractFunctionOnContext(t *testing.T) {
 }
 
 func TestRuntimeContractNestedResource(t *testing.T) {
+	skipContractDeploymentOnVM(t)
 
 	t.Parallel()
 
@@ -3724,6 +3744,7 @@ func TestRuntimeContractNestedResource(t *testing.T) {
 }
 
 func TestRuntimeStorageLoadedDestructionConcreteType(t *testing.T) {
+	skipContractDeploymentOnVM(t)
 
 	t.Parallel()
 
@@ -3830,6 +3851,7 @@ func TestRuntimeStorageLoadedDestructionConcreteType(t *testing.T) {
 }
 
 func TestRuntimeStorageLoadedDestructionConcreteTypeWithAttachment(t *testing.T) {
+	skipContractDeploymentOnVM(t)
 
 	t.Parallel()
 
@@ -3963,6 +3985,7 @@ func TestRuntimeStorageLoadedDestructionConcreteTypeWithAttachment(t *testing.T)
 }
 
 func TestRuntimeStorageLoadedDestructionConcreteTypeWithAttachmentUnloadedContract(t *testing.T) {
+	skipContractDeploymentOnVM(t)
 
 	t.Parallel()
 
@@ -4101,6 +4124,7 @@ func TestRuntimeStorageLoadedDestructionConcreteTypeWithAttachmentUnloadedContra
 }
 
 func TestRuntimeStorageLoadedDestructionConcreteTypeSameNamedInterface(t *testing.T) {
+	skipContractDeploymentOnVM(t)
 
 	t.Parallel()
 
@@ -4259,6 +4283,7 @@ func TestRuntimeStorageLoadedDestructionConcreteTypeSameNamedInterface(t *testin
 }
 
 func TestRuntimeStorageLoadedDestructionAnyResource(t *testing.T) {
+	skipContractDeploymentOnVM(t)
 
 	t.Parallel()
 
@@ -4355,6 +4380,7 @@ func TestRuntimeStorageLoadedDestructionAnyResource(t *testing.T) {
 }
 
 func TestRuntimeStorageLoadedDestructionAfterRemoval(t *testing.T) {
+	skipContractDeploymentOnVM(t)
 
 	t.Parallel()
 
@@ -4571,6 +4597,7 @@ access(all) contract FungibleToken {
 `
 
 func TestRuntimeFungibleTokenUpdateAccountCode(t *testing.T) {
+	skipContractDeploymentOnVM(t)
 
 	t.Parallel()
 
@@ -4693,6 +4720,7 @@ func TestRuntimeFungibleTokenUpdateAccountCode(t *testing.T) {
 }
 
 func TestRuntimeFungibleTokenCreateAccount(t *testing.T) {
+	skipContractDeploymentOnVM(t)
 
 	t.Parallel()
 
@@ -4825,6 +4853,7 @@ func TestRuntimeFungibleTokenCreateAccount(t *testing.T) {
 }
 
 func TestRuntimeInvokeStoredInterfaceFunction(t *testing.T) {
+	skipContractDeploymentOnVM(t)
 
 	t.Parallel()
 
@@ -5397,6 +5426,7 @@ func TestRuntimeTransactionTopLevelDeclarations(t *testing.T) {
 }
 
 func TestRuntimeStoreIntegerTypes(t *testing.T) {
+	skipContractDeploymentOnVM(t)
 
 	t.Parallel()
 
@@ -5473,6 +5503,7 @@ func TestRuntimeStoreIntegerTypes(t *testing.T) {
 }
 
 func TestRuntimeResourceOwnerFieldUseComposite(t *testing.T) {
+	skipContractDeploymentOnVM(t)
 
 	t.Parallel()
 
@@ -5671,6 +5702,7 @@ func TestRuntimeResourceOwnerFieldUseComposite(t *testing.T) {
 }
 
 func TestRuntimeDeployContractAndUseResourceInTransaction(t *testing.T) {
+	skipContractDeploymentOnVM(t)
 
 	t.Parallel()
 
@@ -5857,6 +5889,7 @@ func TestRuntimeDeployContractAndUseResourceInTransaction(t *testing.T) {
 }
 
 func TestRuntimeResourceOwnerFieldUseArray(t *testing.T) {
+	skipContractDeploymentOnVM(t)
 
 	t.Parallel()
 
@@ -6034,6 +6067,7 @@ func TestRuntimeResourceOwnerFieldUseArray(t *testing.T) {
 }
 
 func TestRuntimeResourceOwnerFieldUseDictionary(t *testing.T) {
+	skipContractDeploymentOnVM(t)
 
 	t.Parallel()
 
@@ -6388,6 +6422,7 @@ func (w ownerKeyPair) String() string {
 }
 
 func TestRuntimeContractWriteback(t *testing.T) {
+	skipContractDeploymentOnVM(t)
 
 	t.Parallel()
 
@@ -6561,6 +6596,7 @@ func TestRuntimeContractWriteback(t *testing.T) {
 }
 
 func TestRuntimeStorageWriteback(t *testing.T) {
+	skipContractDeploymentOnVM(t)
 
 	t.Parallel()
 
@@ -6885,6 +6921,7 @@ func TestRuntimeExternalNonError(t *testing.T) {
 }
 
 func TestRuntimeDeployCodeCaching(t *testing.T) {
+	skipContractDeploymentOnVM(t)
 
 	t.Parallel()
 
@@ -7010,6 +7047,7 @@ func TestRuntimeDeployCodeCaching(t *testing.T) {
 }
 
 func TestRuntimeUpdateCodeCaching(t *testing.T) {
+	skipContractDeploymentOnVM(t)
 
 	t.Parallel()
 
@@ -7235,6 +7273,7 @@ func TestRuntimeUpdateCodeCaching(t *testing.T) {
 }
 
 func TestRuntimeOnGetOrLoadProgramHits(t *testing.T) {
+	skipContractDeploymentOnVM(t)
 
 	t.Parallel()
 
@@ -7480,6 +7519,7 @@ func TestRuntimeOnGetOrLoadProgramHits(t *testing.T) {
 }
 
 func TestRuntimeTransaction_ContractUpdate(t *testing.T) {
+	skipContractDeploymentOnVM(t)
 
 	t.Parallel()
 
@@ -7922,6 +7962,7 @@ func TestRuntimeAccountsInDictionary(t *testing.T) {
 }
 
 func TestRuntimeStackOverflow(t *testing.T) {
+	skipContractDeploymentOnVM(t)
 
 	if testing.Short() {
 		t.Skip()
@@ -8001,6 +8042,7 @@ func TestRuntimeStackOverflow(t *testing.T) {
 }
 
 func TestRuntimeInternalErrors(t *testing.T) {
+	skipContractDeploymentOnVM(t)
 
 	t.Parallel()
 
@@ -8765,6 +8807,7 @@ func TestRuntimeGetCurrentBlockScript(t *testing.T) {
 }
 
 func TestRuntimeTypeMismatchErrorMessage(t *testing.T) {
+	skipContractDeploymentOnVM(t)
 
 	t.Parallel()
 
@@ -9107,6 +9150,7 @@ func TestRuntimeFlowEventTypes(t *testing.T) {
 }
 
 func TestRuntimeInvalidatedResourceUse(t *testing.T) {
+	skipContractDeploymentOnVM(t)
 
 	t.Parallel()
 
@@ -9775,6 +9819,7 @@ func TestRuntimeComputationMeteringError(t *testing.T) {
 }
 
 func TestRuntimeWrappedErrorHandling(t *testing.T) {
+	skipContractDeploymentOnVM(t)
 
 	t.Parallel()
 
@@ -10274,6 +10319,7 @@ func TestRuntimeEventEmission(t *testing.T) {
 }
 
 func TestRuntimeInvalidWrappedPrivateCapability(t *testing.T) {
+	skipContractDeploymentOnVM(t)
 
 	t.Parallel()
 
@@ -10632,6 +10678,7 @@ func TestRuntimeNestedResourceMoveWithSecondTransferInDestructor(t *testing.T) {
 }
 
 func TestRuntimeNestedResourceMoveInTransaction(t *testing.T) {
+	skipContractDeploymentOnVM(t)
 
 	t.Parallel()
 
@@ -10727,6 +10774,7 @@ func TestRuntimeNestedResourceMoveInTransaction(t *testing.T) {
 }
 
 func TestRuntimePreconditionDuplication(t *testing.T) {
+	skipContractDeploymentOnVM(t)
 
 	t.Parallel()
 
@@ -10930,6 +10978,7 @@ func TestRuntimePreconditionDuplication(t *testing.T) {
 }
 
 func TestRuntimeStorageReferenceStaticTypeSpoofing(t *testing.T) {
+	skipContractDeploymentOnVM(t)
 
 	t.Parallel()
 
@@ -11351,6 +11400,7 @@ func TestRuntimeIfLetElseBranchConfusion(t *testing.T) {
 }
 
 func TestResourceLossViaSelfRugPull(t *testing.T) {
+	skipContractDeploymentOnVM(t)
 
 	t.Parallel()
 
@@ -11506,6 +11556,7 @@ func TestResourceLossViaSelfRugPull(t *testing.T) {
 }
 
 func TestRuntimeValueTransferResourceLoss(t *testing.T) {
+	skipContractDeploymentOnVM(t)
 
 	t.Parallel()
 
@@ -11651,6 +11702,7 @@ func TestRuntimeValueTransferResourceLoss(t *testing.T) {
 }
 
 func TestRuntimeNonPublicAccessModifierInInterface(t *testing.T) {
+	skipContractDeploymentOnVM(t)
 
 	t.Parallel()
 
@@ -11786,6 +11838,7 @@ func TestRuntimeNonPublicAccessModifierInInterface(t *testing.T) {
 }
 
 func TestRuntimeContractWithInvalidCapability(t *testing.T) {
+	skipContractDeploymentOnVM(t)
 
 	t.Parallel()
 
@@ -11889,6 +11942,7 @@ func TestRuntimeContractWithInvalidCapability(t *testing.T) {
 }
 
 func TestRuntimeAccountStorageBorrowEphemeralReferenceValue(t *testing.T) {
+	skipContractDeploymentOnVM(t)
 
 	t.Parallel()
 
@@ -12319,6 +12373,7 @@ func TestRuntimeForbidPublicEntitlementPublish(t *testing.T) {
 }
 
 func TestRuntimeStorageEnumAsDictionaryKey(t *testing.T) {
+	skipContractDeploymentOnVM(t)
 
 	t.Parallel()
 
@@ -12564,6 +12619,7 @@ func TestResultRedeclared(t *testing.T) {
 }
 
 func TestRuntimeIdentifierLocationToAddressLocationRewrite(t *testing.T) {
+	skipContractDeploymentOnVM(t)
 
 	t.Parallel()
 
@@ -12673,6 +12729,7 @@ func TestRuntimeIdentifierLocationToAddressLocationRewrite(t *testing.T) {
 func TestRuntimeNestedTypeNameConfusionAcrossImports(t *testing.T) {
 
 	t.Parallel()
+	skipContractDeploymentOnVM(t)
 
 	signerAddress := common.MustBytesToAddress([]byte{0x42})
 
@@ -13016,6 +13073,7 @@ func TestRuntimeInvocationReturnTypeInferenceFailure(t *testing.T) {
 }
 
 func TestRuntimeSomeValueChildContainerMutation(t *testing.T) {
+	skipContractDeploymentOnVM(t)
 
 	t.Parallel()
 
@@ -13478,6 +13536,7 @@ func TestRuntimeInterfaceConditionDeduplication(t *testing.T) {
 }
 
 func TestRuntimeFunctionParameterAuthorizationErasureCallback(t *testing.T) {
+	skipContractDeploymentOnVM(t)
 
 	t.Parallel()
 
@@ -13814,6 +13873,7 @@ func TestRuntimeFunctionTypeConfusion(t *testing.T) {
 }
 
 func TestRuntimeInvokeContractFunctionImported(t *testing.T) {
+	skipContractDeploymentOnVM(t)
 
 	t.Parallel()
 
@@ -14196,6 +14256,7 @@ func (g *testComputationGauge) getComputation(kind common.ComputationKind) uint6
 }
 
 func TestRuntimeMetering(t *testing.T) {
+	skipContractDeploymentOnVM(t)
 
 	t.Parallel()
 
@@ -14360,6 +14421,7 @@ func TestRuntimePanicInImportedFunction(t *testing.T) {
 }
 
 func TestRuntimeContractAccessInInheritedCode(t *testing.T) {
+	skipContractDeploymentOnVM(t)
 
 	t.Parallel()
 
@@ -14678,6 +14740,7 @@ func TestRuntimeContractAccessInInheritedCode(t *testing.T) {
 }
 
 func TestRuntimeInvalidReferenceCast(t *testing.T) {
+	skipContractDeploymentOnVM(t)
 
 	t.Parallel()
 
@@ -15032,6 +15095,7 @@ func TestRuntimeEntitlementEscalationViaStorageReference(t *testing.T) {
 }
 
 func TestRuntimeBaseDowncastAfterContractUpgrade(t *testing.T) {
+	skipContractDeploymentOnVM(t)
 
 	t.Parallel()
 

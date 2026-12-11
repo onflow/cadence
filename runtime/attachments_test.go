@@ -32,6 +32,7 @@ import (
 )
 
 func TestRuntimeAccountAttachmentSaveAndLoad(t *testing.T) {
+	skipContractDeploymentOnVM(t)
 	t.Parallel()
 
 	storage := NewTestLedger(nil, nil)
@@ -146,6 +147,7 @@ func TestRuntimeAccountAttachmentSaveAndLoad(t *testing.T) {
 }
 
 func TestRuntimeAccountAttachmentExportFailure(t *testing.T) {
+	skipContractDeploymentOnVM(t)
 	t.Parallel()
 
 	storage := NewTestLedger(nil, nil)
@@ -239,6 +241,7 @@ func TestRuntimeAccountAttachmentExportFailure(t *testing.T) {
 }
 
 func TestRuntimeAccountAttachmentExport(t *testing.T) {
+	skipContractDeploymentOnVM(t)
 
 	t.Parallel()
 
@@ -326,6 +329,7 @@ func TestRuntimeAccountAttachmentExport(t *testing.T) {
 }
 
 func TestRuntimeAccountAttachedExport(t *testing.T) {
+	skipContractDeploymentOnVM(t)
 
 	t.Parallel()
 
@@ -417,6 +421,7 @@ func TestRuntimeAccountAttachedExport(t *testing.T) {
 }
 
 func TestRuntimeAccountAttachmentSaveAndBorrow(t *testing.T) {
+	skipContractDeploymentOnVM(t)
 	t.Parallel()
 
 	storage := NewTestLedger(nil, nil)
@@ -534,6 +539,7 @@ func TestRuntimeAccountAttachmentSaveAndBorrow(t *testing.T) {
 }
 
 func TestRuntimeAccountAttachmentCapability(t *testing.T) {
+	skipContractDeploymentOnVM(t)
 	t.Parallel()
 
 	storage := NewTestLedger(nil, nil)
