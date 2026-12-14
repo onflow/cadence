@@ -96,6 +96,8 @@ func (checker *Checker) VisitInterfaceDeclaration(declaration *ast.InterfaceDecl
 
 	checker.declareInterfaceNestedTypes(declaration)
 
+	checker.resolveEntitlementMappingsInclusions(declaration.Members.EntitlementMaps())
+
 	for _, nestedCompositeDeclaration := range declaration.Members.Composites() {
 		if nestedCompositeDeclaration.Kind() == common.CompositeKindEvent {
 			checker.declareCompositeLikeMembersAndValue(nestedCompositeDeclaration)
@@ -599,6 +601,23 @@ func (checker *Checker) VisitEntitlementMappingDeclaration(declaration *ast.Enti
 	entitlementMapType.resolveEntitlementMappingInclusions(checker, declaration, map[*EntitlementMapType]struct{}{})
 
 	return
+}
+
+// resolveEntitlementMappingsInclusions resolves the inclusions of the given entitlement mapping declarations.
+//
+// It must be called once the mapping types are declared, but before any member that uses them is checked:
+// the images of a mapping are cached on first use, so the inclusions must already be resolved at that point,
+// independent of the order of the declarations.
+//
+// Resolution happens only once per mapping, so visiting the declaration later is a no-op.
+func (checker *Checker) resolveEntitlementMappingsInclusions(declarations []*ast.EntitlementMappingDeclaration) {
+	for _, declaration := range declarations {
+		entitlementMapType := checker.Elaboration.EntitlementMapDeclarationType(declaration)
+		if entitlementMapType == nil {
+			continue
+		}
+		entitlementMapType.resolveEntitlementMappingInclusions(checker, declaration, map[*EntitlementMapType]struct{}{})
+	}
 }
 
 // checkInterfaceConformance checks the validity of an interface-conformance of an interface declaration.
