@@ -11759,3 +11759,206 @@ func TestCheckFunctionParameterAuthorizationVarianceNesting(t *testing.T) {
 		})
 	}
 }
+
+func TestCheckEntitlementMappingIncludeDeclarationOrder(t *testing.T) {
+
+	t.Parallel()
+
+	t.Run("mapping declared after use", func(t *testing.T) {
+		t.Parallel()
+
+		_, err := ParseAndCheck(t, `
+            entitlement E0
+            entitlement E1
+
+            struct S {
+                access(E1) fun f1(): Int { return 1 }
+            }
+
+            struct MBox {
+                access(mapping M) let s: S
+                init() { self.s = S() }
+            }
+
+            fun foo(r: auth(E0) &MBox): auth(E1) &S {
+                return r.s
+            }
+
+            fun bar(r: auth(E0) &MBox): Int {
+                return r.s.f1()
+            }
+
+            entitlement mapping N {
+                E0 -> E1
+            }
+
+            entitlement mapping M {
+                include N
+            }
+        `)
+
+		require.NoError(t, err)
+	})
+
+	t.Run("uses before and after mapping declaration", func(t *testing.T) {
+		t.Parallel()
+
+		_, err := ParseAndCheck(t, `
+            entitlement E0
+            entitlement E1
+
+            struct S {}
+
+            struct MBox {
+                access(mapping M) let s: S
+                init() { self.s = S() }
+            }
+
+            fun before(r: auth(E0) &MBox): auth(E1) &S {
+                return r.s
+            }
+
+            entitlement mapping N {
+                E0 -> E1
+            }
+
+            entitlement mapping M {
+                include N
+            }
+
+            fun after(r: auth(E0) &MBox): auth(E1) &S {
+                return r.s
+            }
+        `)
+
+		require.NoError(t, err)
+	})
+
+	t.Run("identity included, mapping declared after use", func(t *testing.T) {
+		t.Parallel()
+
+		_, err := ParseAndCheck(t, `
+            entitlement E1
+
+            struct S {}
+
+            struct MBox {
+                access(mapping M) let s: S
+                init() { self.s = S() }
+            }
+
+            fun foo(r: auth(E1) &MBox): auth(E1) &S {
+                return r.s
+            }
+
+            entitlement mapping M {
+                include Identity
+            }
+        `)
+
+		require.NoError(t, err)
+	})
+
+	t.Run("nested in contract, used by contract function", func(t *testing.T) {
+		t.Parallel()
+
+		_, err := ParseAndCheck(t, `
+            access(all) contract C {
+
+                access(all) entitlement E0
+                access(all) entitlement E1
+
+                access(all) entitlement mapping N {
+                    E0 -> E1
+                }
+
+                access(all) entitlement mapping M {
+                    include N
+                }
+
+                access(all) struct S {}
+
+                access(all) struct MBox {
+                    access(mapping M) let s: S
+                    init() { self.s = S() }
+                }
+
+                access(all) fun foo(r: auth(E0) &MBox): auth(E1) &S {
+                    return r.s
+                }
+            }
+        `)
+
+		require.NoError(t, err)
+	})
+
+	t.Run("nested in contract interface, used by interface function", func(t *testing.T) {
+		t.Parallel()
+
+		_, err := ParseAndCheck(t, `
+            access(all) contract interface CI {
+
+                access(all) entitlement E0
+                access(all) entitlement E1
+
+                access(all) entitlement mapping N {
+                    E0 -> E1
+                }
+
+                access(all) entitlement mapping M {
+                    include N
+                }
+
+                access(all) struct interface SI {}
+
+                access(all) struct interface MBoxI {
+                    access(mapping M) let s: {SI}
+                }
+
+                access(all) fun foo(r: auth(E0) &{MBoxI}): auth(E1) &{SI} {
+                    return r.s
+                }
+            }
+        `)
+
+		require.NoError(t, err)
+	})
+
+	t.Run("still only grants the mapped entitlements", func(t *testing.T) {
+		t.Parallel()
+
+		_, err := ParseAndCheck(t, `
+            entitlement E0
+            entitlement E1
+            entitlement E2
+
+            struct S {}
+
+            struct MBox {
+                access(mapping M) let s: S
+                init() { self.s = S() }
+            }
+
+            fun foo(r: auth(E0) &MBox): auth(E1, E2) &S {
+                return r.s
+            }
+
+            entitlement mapping N {
+                E0 -> E1
+            }
+
+            entitlement mapping M {
+                include N
+            }
+        `)
+
+		errs := RequireCheckerErrors(t, err, 1)
+
+		var typeMismatchError *sema.TypeMismatchError
+		require.ErrorAs(t, errs[0], &typeMismatchError)
+		assert.Equal(t,
+			"auth(E1) &S",
+			typeMismatchError.ActualType.String(),
+		)
+	})
+}

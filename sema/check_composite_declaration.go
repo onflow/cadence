@@ -206,6 +206,8 @@ func (checker *Checker) visitCompositeLikeDeclaration(declaration ast.CompositeL
 
 	checker.declareCompositeLikeNestedTypes(declaration, true)
 
+	checker.resolveEntitlementMappingsInclusions(members.EntitlementMaps())
+
 	var initializationInfo *InitializationInfo
 	// The initializer must initialize all members that are fields,
 	// e.g. not composite functions (which are by definition constant and "initialized")

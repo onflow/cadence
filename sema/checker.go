@@ -449,6 +449,10 @@ func (checker *Checker) CheckProgram(program *ast.Program) {
 		checker.declareTransactionDeclaration(declaration)
 	}
 
+	// Resolve the inclusions of entitlement mappings before checking any declaration that may use them
+
+	checker.resolveEntitlementMappingsInclusions(program.EntitlementMappingDeclarations())
+
 	// Check all declarations
 
 	declarations := program.Declarations()
